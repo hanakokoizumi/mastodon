@@ -14,10 +14,13 @@ class Auth::SessionsController < Devise::SessionsController
 
   around_action :preserve_stored_location, only: :destroy, if: :continue_after?
 
-  prepend_before_action :reject_password_login_in_omniauth_only_mode!, only: [:create]
   prepend_before_action :check_suspicious!, only: [:create]
 
   include Auth::TwoFactorAuthenticationConcern
+  include Auth::SignInTokenAuthenticationConcern
+
+  # Enforce SSO-only mode before the prepended password authentication flows.
+  prepend_before_action :reject_password_login_in_omniauth_only_mode!, only: [:create]
 
   content_security_policy only: :new do |p|
     p.form_action(false)
@@ -72,7 +75,7 @@ class Auth::SessionsController < Devise::SessionsController
   end
 
   def user_params
-    params.expect(user: [:email, :password, :otp_attempt, credential: {}])
+    params.expect(user: [:email, :password, :otp_attempt, :sign_in_token_attempt, credential: {}])
   end
 
   def after_sign_in_path_for(resource)
