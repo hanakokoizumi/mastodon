@@ -17,7 +17,7 @@ module Mastodon
     end
 
     def default_prerelease
-      'nightcord'
+      ''
     end
 
     def prerelease
@@ -25,7 +25,7 @@ module Mastodon
     end
 
     def build_metadata
-      version_configuration[:metadata]
+      version_configuration[:metadata].presence || 'nightcord'
     end
 
     def to_a

@@ -249,6 +249,30 @@ RSpec.describe SoftwareUpdateCheckService do
     let(:update_check_url) { 'https://api.joinmastodon.org/update-check' }
 
     it_behaves_like 'when the feature is enabled'
+
+    context 'when running a Nightcord release' do
+      let(:current_version) { Mastodon::Version.to_a.join('.') }
+      let(:next_version) do
+        major, minor, patch = Mastodon::Version.to_a
+        [major, minor, patch + 1].join('.')
+      end
+      let(:next_update) do
+        { version: next_version, urgent: true, type: 'patch', releaseNotes: "https://example.com/releases/v#{next_version}" }
+      end
+
+      before do
+        allow(Mastodon::Version).to receive(:version_configuration).and_return({})
+        Fabricate(:software_update, version: current_version, urgent: true)
+        stub_request(:get, "#{update_check_url}?version=#{current_version}")
+          .to_return(body: { updatesAvailable: [next_update] }.to_json)
+      end
+
+      it 'matches the installed release and keeps newer urgent updates pending', :aggregate_failures do
+        expect(Mastodon::Version.to_s).to eq("#{current_version}+nightcord")
+        expect { subject.call }.to change { SoftwareUpdate.pending_to_a.pluck(:version) }.from([]).to([next_version])
+        expect(SoftwareUpdate.urgent_pending?).to be true
+      end
+    end
   end
 
   context 'when using a custom update check URL' do
